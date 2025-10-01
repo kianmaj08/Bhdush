@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Frag Herbert – Wiener Kongress</title>
+  <link rel="stylesheet" href="assets/styles.css">
+  <style>
+    /* Minimal Zusätze für den Chat, ohne das Grunddesign zu verändern */
+    .chat-wrapper { max-width: 800px; margin: 0 auto; padding: 2rem 1rem; }
+    .chat-header { text-align: center; margin-bottom: 1rem; }
+    .messages { border: 1px solid #ddd; border-radius: 8px; padding: 1rem; min-height: 320px; max-height: 60vh; overflow-y: auto; background: #fafafa; }
+    .msg { display: inline-block; clear: both; padding: 0.6rem 0.9rem; border-radius: 12px; margin: 0.4rem 0; line-height: 1.4; max-width: 80%; box-shadow: 0 1px 2px rgba(0,0,0,0.04); }
+    .msg--user { background: #fff; float: right; border: 1px solid #e6e6e6; }
+    .msg--bot { background: #f3ecd9; /* beige */ float: left; border: 1px solid #e1d7b9; }
+    .composer { display: flex; gap: 0.5rem; margin-top: 0.8rem; }
+    .composer input[type="text"] { flex: 1; padding: 0.7rem; border: 1px solid #ccc; border-radius: 6px; }
+    .composer button { padding: 0.7rem 1rem; }
+    .muted { color: #666; font-size: 0.95rem; }
+    @media (max-width: 480px) { .msg{max-width: 100%;} }
+  </style>
+</head>
+<body>
+  <main class="section">
+    <div class="container chat-wrapper">
+      <div class="chat-header">
+        <h1>Frag Herbert</h1>
+        <p class="muted">Stell deine Frage zum Wiener Kongress. Herbert antwortet kurz und sachlich.</p>
+      </div>
+
+      <div id="messages" class="messages" aria-live="polite" aria-label="Chatverlauf">
+        <div class="msg msg--bot">Hi, ich bin Herbert. Was möchtest du zum Wiener Kongress wissen?</div>
+      </div>
+
+      <form id="chat-form" class="composer" autocomplete="off">
+        <input id="user-input" type="text" placeholder="Deine Frage eingeben …" required>
+        <button type="submit" class="btn">Senden</button>
+      </form>
+
+      <p class="muted" style="margin-top:0.5rem;">Hinweis: Antworten kommen über eine Netlify Function mit OpenAI (gpt-5-mini).</p>
+    </div>
+  </main>
+
+  <script>
+    const form = document.getElementById('chat-form');
+    const input = document.getElementById('user-input');
+    const messages = document.getElementById('messages');
+
+    function addMessage(text, role) {
+      const div = document.createElement('div');
+      div.className = 'msg ' + (role === 'user' ? 'msg--user' : 'msg--bot');
+      // Gegen XSS: als Text statt HTML einsetzen
+      div.textContent = text;
+      messages.appendChild(div);
+      messages.scrollTop = messages.scrollHeight;
+    }
+
+    async function askHerbert(text) {
+      const endpoint = '/.netlify/functions/herbert';
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text })
+      });
+      if (!res.ok) {
+        const t = await res.text();
+        throw new Error('Fehler: ' + t);
+      }
+      const data = await res.json();
+      return data.reply || 'Entschuldige, da ging etwas schief.';
+    }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const text = input.value.trim();
+      if (!text) return;
+      addMessage(text, 'user');
+      input.value = '';
+      input.disabled = true;
+      form.querySelector('button').disabled = true;
+
+      try {
+        const reply = await askHerbert(text);
+        addMessage(reply, 'bot');
+      } catch (err) {
+        addMessage('Es gab ein Problem bei der Anfrage. Bitte später erneut versuchen.', 'bot');
+        console.error(err);
+      } finally {
+        input.disabled = false;
+        form.querySelector('button').disabled = false;
+        input.focus();
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+{
+  "name": "wiener-kongress-herbert",
+  "private": true,
+  "type": "module",
+  "version": "1.0.0",
+  "license": "UNLICENSED",
+  "dependencies": {
+    "openai": "^4.58.1"
+  }
+}

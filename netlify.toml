@@ -1,0 +1,4 @@
+# Minimal Konfiguration
+[functions]
+  directory = "netlify/functions"
+
